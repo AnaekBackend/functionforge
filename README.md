@@ -28,13 +28,14 @@ Nine tools are supported: `apply_leave`, `clock_in`, `clock_out`, `get_summary`,
 ├── predict.py            # Single-example inference script
 ├── utils.py              # Prompt building, dataset loading, output parsing
 ├── compat.py             # Platform shim (Unsloth on CUDA, MLX-Tune on macOS)
+├── autotune.py           # Hyperparameter sweep runner (LR, epochs, LoRA rank, template)
 ├── configs/
 │   └── default.yaml      # Model, LoRA, training, and data configuration
 ├── sample_dataset/
 │   ├── train.jsonl       # 30 sample training examples
 │   ├── eval.jsonl        # 15 sample eval examples
 │   └── tools.json        # Tool schemas
-├── Makefile              # Convenience targets: train, eval, predict
+├── Makefile              # Convenience targets: train, eval, eval-base, sweep
 ├── requirements.txt      # pip-compatible mirror of pyproject.toml dependencies
 ├── pyproject.toml
 └── uv.lock
@@ -66,10 +67,61 @@ make eval
 
 If no `results/run_*` directory exists yet, eval falls back to the configured base model (`model.name`) and writes outputs to `results/base_<timestamp>/`.
 
+**Evaluate the pretrained model** (no finetuning, useful as a baseline):
+
+```bash
+uv run python eval.py --config configs/default.yaml --base
+# or
+make eval-base
+```
+
 Or point at a specific run directory:
 
 ```bash
 uv run python eval.py --config configs/default.yaml --run_dir results/run_20240101_120000
+```
+
+## Autotune
+
+Autotune sweeps hyperparameters in two stages, evaluates every run, and produces a ranked summary.
+
+```bash
+uv run python autotune.py
+# or
+make sweep
+```
+
+This runs on the shipped `sample_dataset/` out of the box — no extra data or flags needed. Results are written to `runs/autotune_<timestamp>/`.
+
+**What it does:**
+
+1. **Pre-stage** — Evaluates the pretrained model (no training) to establish a true baseline.
+2. **Stage 0** — Trains a baseline model with default config settings.
+3. **Stage 1** — Sweeps learning rate x epochs (3x3 = 9 combinations by default).
+4. **Stage 2** — Takes the top 2 configs from Stage 1 and sweeps LoRA rank x prompt template.
+
+The final `results.md` report shows all runs ranked by accuracy with deltas against the pretrained baseline.
+
+**Options:**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--config` | `configs/default.yaml` | Base config file |
+| `--output` | `runs/autotune_<timestamp>` | Output directory |
+| `--max_runs` | unlimited | Cap the number of training runs |
+| `--stage` | `all` | Run only `baseline`, `sweep1`, or `sweep2` |
+| `--resume` | off | Skip runs that already completed with a matching config |
+
+Sweep parameters are configured in the `autotune` section of the config YAML:
+
+```yaml
+autotune:
+  learning_rates: [5.0e-5, 1.0e-4, 2.0e-4]
+  epochs: [1, 2, 3]
+  lora_ranks: [8, 16, 32]
+  template_versions: ["v1", "v2"]
+  baseline_epochs: 3
+  top_n: 2
 ```
 
 ## Configuration

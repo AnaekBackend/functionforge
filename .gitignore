@@ -45,3 +45,6 @@ wandb/
 
 # data
 data/*
+
+# runs
+runs/*

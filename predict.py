@@ -33,7 +33,8 @@ def predict(query, config_path, run_dir=None):
     tools = load_tools(config['data']['tools_file'])
     
     # Build prompt
-    prompt = build_prompt(query, tokenizer, tools)
+    template_version = config.get("template", {}).get("version", "v1")
+    prompt = build_prompt(query, tokenizer, tools, template_version=template_version)
 
     if IS_MLX:
         response_part = model.generate(prompt=prompt, max_tokens=128)

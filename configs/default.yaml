@@ -37,3 +37,11 @@ data:
   train_file: "sample_dataset/train.jsonl"
   eval_file: "sample_dataset/eval.jsonl"
   tools_file: "sample_dataset/tools.json"
+
+autotune:
+  learning_rates: [5.0e-5, 1.0e-4, 2.0e-4]
+  epochs: [1, 2, 3]
+  lora_ranks: [8, 16, 32]
+  template_versions: ["v1", "v2"]
+  baseline_epochs: 3
+  top_n: 2

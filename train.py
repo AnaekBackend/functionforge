@@ -16,21 +16,23 @@ from compat import (
 from transformers import TrainingArguments
 from utils import load_tools, prepare_dataset
 
-def train(config_path):
+def train(config_path, run_dir=None):
     # Load configuration
     with open(config_path, 'r') as f:
         config = yaml.safe_load(f)
 
     # Setup run directory
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = os.path.join(config['training']['output_dir'], f"run_{timestamp}")
+    if run_dir is None:
+        run_dir = os.path.join(config['training']['output_dir'], f"run_{timestamp}")
     os.makedirs(run_dir, exist_ok=True)
+
+    template_version = config.get("template", {}).get("version", "v1")
 
     # Save metadata
     metadata = {
         "config": config,
         "timestamp": timestamp,
-        # Add dataset version/hash if available
     }
     with open(os.path.join(run_dir, "metadata.json"), 'w') as f:
         json.dump(metadata, f, indent=4)
@@ -65,15 +67,22 @@ def train(config_path):
         tokenizer,
         tools,
         as_prompt_completion=IS_MLX,
+        template_version=template_version,
     )
 
     # Training arguments
     training_cfg = sanitize_training_args_kwargs(config["training"])
+    epoch_kwargs = {}
+    max_steps = config['training']['max_steps']
+    if max_steps == -1:
+        epoch_kwargs["num_train_epochs"] = config['training'].get('num_train_epochs', 3)
+    else:
+        epoch_kwargs["max_steps"] = max_steps
     training_args = TrainingArguments(
         per_device_train_batch_size=config['training']['per_device_train_batch_size'],
         gradient_accumulation_steps=config['training']['gradient_accumulation_steps'],
         warmup_steps=config['training']['warmup_steps'],
-        max_steps=config['training']['max_steps'],
+        **epoch_kwargs,
         learning_rate=config['training']['learning_rate'],
         **cuda_precision_kwargs(torch),
         logging_steps=1,
@@ -125,8 +134,12 @@ def train(config_path):
     with open(os.path.join(run_dir, "metrics.json"), 'w') as f:
         json.dump(metrics, f, indent=4)
 
+    print(f"Run directory: {run_dir}")
+    return run_dir
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train FunctionGemma model")
     parser.add_argument("--config", type=str, default="configs/default.yaml", help="Path to configuration file")
+    parser.add_argument("--run_dir", type=str, default=None, help="Output run directory (auto-generated if omitted)")
     args = parser.parse_args()
-    train(args.config)
+    train(args.config, args.run_dir)

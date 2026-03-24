@@ -1,4 +1,4 @@
-.PHONY: train eval sweep
+.PHONY: train eval eval-base predict sweep
 
 # Default config file
 CONFIG ?= configs/default.yaml
@@ -7,10 +7,13 @@ train:
 	python train.py --config $(CONFIG)
 
 eval:
-	python eval.py
+	python eval.py --config $(CONFIG)
+
+eval-base:
+	python eval.py --config $(CONFIG) --base
 
 predict:
 	python predict.py "$(QUERY)"
 
 sweep:
-	@echo "Sweep not implemented yet"
+	python autotune.py --config $(CONFIG)

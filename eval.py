@@ -38,7 +38,7 @@ def compare(pred, gold):
     
     return res
 
-def evaluate(config_path, run_dir=None):
+def evaluate(config_path, run_dir=None, eval_base=False):
     # Load configuration
     with open(config_path, 'r') as f:
         config = yaml.safe_load(f)
@@ -47,8 +47,13 @@ def evaluate(config_path, run_dir=None):
     max_seq_length = config["model"]["max_seq_length"]
     load_in_4bit = config["model"]["load_in_4bit"]
 
-    if run_dir is None:
-        # Prefer latest fine-tuned run if it exists; otherwise evaluate base model.
+    if eval_base:
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        run_dir = run_dir or os.path.join("runs", f"base_pretrained_{timestamp}")
+        os.makedirs(run_dir, exist_ok=True)
+        model_path = base_model_name
+        eval_kind = "base (pretrained, no finetuning)"
+    elif run_dir is None:
         base_dir = config["training"]["output_dir"]
         os.makedirs(base_dir, exist_ok=True)
 
@@ -72,6 +77,8 @@ def evaluate(config_path, run_dir=None):
         model_path = run_dir
         eval_kind = "finetuned"
     
+    template_version = config.get("template", {}).get("version", "v1")
+
     print(f"Evaluating ({eval_kind}) into: {run_dir}")
 
     # Load model and tokenizer
@@ -102,7 +109,7 @@ def evaluate(config_path, run_dir=None):
         user_text = row["input"]
         gold = row["output"]
         
-        prompt = build_prompt(user_text, tokenizer, tools)
+        prompt = build_prompt(user_text, tokenizer, tools, template_version=template_version)
 
         if IS_MLX:
             # MLX-Tune returns completion text directly (not token IDs).
@@ -208,10 +215,12 @@ def evaluate(config_path, run_dir=None):
         f.write(md_report)
 
     print(f"Evaluation complete. Reports saved to {run_dir}")
+    return report
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate FunctionGemma model")
     parser.add_argument("--config", type=str, default="configs/default.yaml", help="Path to configuration file")
     parser.add_argument("--run_dir", type=str, default=None, help="Path to run directory (optional, defaults to latest)")
+    parser.add_argument("--base", action="store_true", help="Evaluate the base pretrained model (no finetuning)")
     args = parser.parse_args()
-    evaluate(args.config, args.run_dir)
+    evaluate(args.config, args.run_dir, eval_base=args.base)
