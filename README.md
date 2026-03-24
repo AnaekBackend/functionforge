@@ -6,20 +6,10 @@ It ships with a sample dataset and config so you can try it immediately; point `
 
 ## macOS (Apple Silicon) support
 
-This repo now supports running the same workflow on Apple Silicon via [MLX-Tune](https://github.com/ARahim3/mlx-tune) (an Unsloth-compatible API on top of Apple's MLX).
+On Apple Silicon the workflow runs on [MLX-Tune](https://github.com/ARahim3/mlx-tune) (an Unsloth-compatible API on top of Apple's MLX).
 
-- On **macOS**, install pulls in `mlx-tune` and skips `unsloth`/`trl`.
-- You'll also want to set `model.name` in `configs/default.yaml` to an MLX-compatible base model (typically `mlx-community/*` on HuggingFace). Keeping `unsloth/functiongemma-270m-it` will work on CUDA but usually won't on MLX.
-
-## Task
-
-Given a short user message like `"take a sick day tomorrow"`, the model must output a structured function call:
-
-```json
-{"name": "apply_leave", "arguments": {"leave_type": "sick", "start_date": "tomorrow"}}
-```
-
-Nine tools are supported: `apply_leave`, `clock_in`, `clock_out`, `get_summary`, `get_timesheet`, `change_manager`, `take_break`, `get_help`, `ask_clarify`.
+- `uv sync` pulls in `mlx-tune` and skips `unsloth`/`trl` automatically on macOS.
+- Set `model.name` in `configs/default.yaml` to an MLX-compatible base model (typically `mlx-community/*` on HuggingFace). The default `unsloth/functiongemma-270m-it` works on CUDA but usually won't on MLX.
 
 ## Quickstart
 
